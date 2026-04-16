@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teleprompter — Gusto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gusto-coral: #F45D48;
+    --gusto-coral-hover: #e04d38;
+    --gusto-teal: #0A8080;
+    --gusto-dark: #222525;
+    --gusto-warm-bg: #FFF8F6;
+    --gusto-light-gray: #F5F5F5;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--gusto-dark);
+    color: #fff;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── SETUP SCREEN ── */
+  #setup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    padding: 2rem;
+    gap: 1.25rem;
+    background: var(--gusto-dark);
+  }
+
+  #setup h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #fff;
+  }
+  #setup h1 span {
+    color: var(--gusto-coral);
+  }
+
+  #setup p.hint {
+    font-size: 0.85rem;
+    color: #999;
+    max-width: 500px;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  #scriptInput {
+    width: min(90vw, 700px);
+    height: 45vh;
+    background: #1a1d1d;
+    color: #ddd;
+    border: 1px solid #3a3d3d;
+    border-radius: 10px;
+    padding: 1.25rem;
+    font-size: 1.05rem;
+    font-family: inherit;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    transition: border-color .2s;
+  }
+  #scriptInput:focus { border-color: var(--gusto-coral); }
+  #scriptInput::placeholder { color: #555; }
+
+  .setup-row {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+
+  #fontSize {
+    width: 160px;
+    background: #1a1d1d;
+    color: #ddd;
+    border: 1px solid #3a3d3d;
+    border-radius: 8px;
+    padding: .5rem .75rem;
+    font-size: .9rem;
+    font-family: inherit;
+    outline: none;
+  }
+
+  .btn {
+    padding: .65rem 2rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+
+  .btn-primary {
+    background: var(--gusto-coral);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--gusto-coral-hover); }
+
+  .btn-secondary {
+    background: #2a2d2d;
+    color: #ccc;
+    border: 1px solid #444;
+  }
+  .btn-secondary:hover { background: #3a3d3d; }
+
+  /* ── PROMPTER SCREEN ── */
+  #prompter {
+    display: none;
+    flex-direction: column;
+    height: 100vh;
+    position: relative;
+  }
+
+  #scrollArea {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #scriptDisplay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 40vh 8vw 60vh 8vw;
+    line-height: 1.8;
+    letter-spacing: .01em;
+    color: #e8e8e8;
+    transition: font-size .2s;
+  }
+
+  /* Center guide line */
+  #guideLine {
+    position: absolute;
+    top: 38vh;
+    left: 3vw;
+    right: 3vw;
+    height: 2px;
+    background: rgba(244, 93, 72, .45);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Fade edges */
+  #scrollArea::before,
+  #scrollArea::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 18vh;
+    pointer-events: none;
+    z-index: 5;
+  }
+  #scrollArea::before {
+    top: 0;
+    background: linear-gradient(to bottom, var(--gusto-dark) 0%, transparent 100%);
+  }
+  #scrollArea::after {
+    bottom: 0;
+    background: linear-gradient(to top, var(--gusto-dark) 0%, transparent 100%);
+  }
+
+  /* ── CONTROL BAR ── */
+  #controls {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .6rem 1rem;
+    background: rgba(26, 29, 29, .95);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid #333;
+    z-index: 20;
+  }
+
+  #controls .btn { padding: .5rem 1rem; font-size: .85rem; }
+
+  .controls-right {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-left: auto;
+  }
+
+  #speedLabel {
+    font-size: .8rem;
+    color: #999;
+    min-width: 70px;
+    text-align: center;
+  }
+
+  .speed-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 160px;
+    height: 6px;
+    border-radius: 3px;
+    background: #444;
+    outline: none;
+  }
+  .speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--gusto-coral);
+    cursor: pointer;
+  }
+  .speed-slider::-moz-range-thumb {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--gusto-coral);
+    cursor: pointer;
+    border: none;
+  }
+
+
+  .key-hint {
+    position: fixed;
+    bottom: 4.5rem;
+    right: 1.5rem;
+    font-size: .7rem;
+    color: #555;
+    text-align: right;
+    line-height: 1.6;
+    z-index: 30;
+    pointer-events: none;
+    transition: opacity .3s;
+  }
+
+  /* ── CONTACT FOOTER ── */
+  .contact-footer {
+    font-size: .7rem;
+    color: #666;
+    text-align: center;
+    padding: .4rem 0;
+    background: transparent;
+    border-top: none;
+    letter-spacing: .01em;
+  }
+  .contact-footer a {
+    color: var(--gusto-coral);
+    text-decoration: none;
+  }
+  .contact-footer a:hover {
+    text-decoration: underline;
+  }
+
+  /* Setup footer variant */
+  .setup-contact {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    font-size: .7rem;
+    color: #666;
+    text-align: center;
+    padding: .6rem 0;
+    letter-spacing: .01em;
+  }
+
+  /* ── LIGHT MODE ── */
+  body.light-mode {
+    background: #fff;
+    color: var(--gusto-dark);
+  }
+  .light-mode #setup { background: #fff; }
+  .light-mode #setup h1 { color: var(--gusto-dark); }
+  .light-mode #setup p.hint { color: #888; }
+  .light-mode #scriptInput {
+    background: var(--gusto-light-gray);
+    color: #333;
+    border-color: #ddd;
+  }
+  .light-mode #scriptInput:focus { border-color: var(--gusto-coral); }
+  .light-mode #scriptInput::placeholder { color: #aaa; }
+  .light-mode #fontSize {
+    background: var(--gusto-light-gray);
+    color: #333;
+    border-color: #ddd;
+  }
+  .light-mode #scriptDisplay { color: #222; }
+  .light-mode #scrollArea::before {
+    background: linear-gradient(to bottom, #fff 0%, transparent 100%);
+  }
+  .light-mode #scrollArea::after {
+    background: linear-gradient(to top, #fff 0%, transparent 100%);
+  }
+  .light-mode #guideLine { background: rgba(244, 93, 72, .35); }
+  .light-mode #controls {
+    background: rgba(255, 255, 255, .95);
+    border-top-color: #e0e0e0;
+  }
+  .light-mode .btn-secondary {
+    background: #f0f0f0;
+    color: #444;
+    border-color: #ddd;
+  }
+  .light-mode .btn-secondary:hover { background: #e4e4e4; }
+  .light-mode #speedLabel { color: #888; }
+  .light-mode .speed-slider { background: #ddd; }
+  .light-mode .key-hint { color: #bbb; }
+  .light-mode .contact-footer {
+    background: rgba(255, 255, 255, .95);
+    border-top-color: #e8e8e8;
+    color: #999;
+  }
+  .light-mode .setup-contact { color: #999; }
+
+  /* Theme toggle button */
+  .theme-toggle {
+    padding: .4rem .8rem;
+    border: 1px solid #444;
+    border-radius: 6px;
+    background: #2a2d2d;
+    color: #ccc;
+    font-size: .8rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .theme-toggle:hover { background: #3a3d3d; }
+  .light-mode .theme-toggle {
+    background: #f0f0f0;
+    color: #444;
+    border-color: #ddd;
+  }
+  .light-mode .theme-toggle:hover { background: #e4e4e4; }
+</style>
+</head>
+<body>
+
+<!-- ── SETUP ── -->
+<div id="setup">
+  <h1><span>Gusto</span> Teleprompter</h1>
+  <p class="hint">Paste your script below, adjust font size, then hit Start. Position this window close to your camera to help keep your eye line natural. Use the controls or keyboard shortcuts to adjust speed while recording.</p>
+  <textarea id="scriptInput" placeholder="Paste your script here…"></textarea>
+  <div class="setup-row">
+    <select id="fontSize">
+      <option value="28">Small text (28px)</option>
+      <option value="36">Medium text (36px)</option>
+      <option value="44" selected>Large text (44px)</option>
+      <option value="56">Extra-large (56px)</option>
+    </select>
+    <button class="btn btn-primary" onclick="startPrompter()">&#9654; Start</button>
+    <button class="theme-toggle" onclick="toggleTheme()">&#9788; Light Mode</button>
+  </div>
+  <div class="setup-contact">Questions or issues? Reach out to Michelle Lewis (CX Internal Comms)</div>
+</div>
+
+<!-- ── PROMPTER ── -->
+<div id="prompter">
+  <div id="scrollArea">
+    <div id="guideLine"></div>
+    <div id="scriptDisplay"></div>
+  </div>
+
+  <div class="key-hint" id="keyHint">
+    Space = play / pause&nbsp;&nbsp;·&nbsp;&nbsp;↑↓ = speed<br>
+    +/− = font size&nbsp;&nbsp;·&nbsp;&nbsp;R = restart&nbsp;&nbsp;·&nbsp;&nbsp;Esc = edit
+  </div>
+
+  <div id="controls">
+    <button class="btn btn-secondary" onclick="restartScroll()">&#8634; Restart</button>
+    <button class="btn btn-secondary" onclick="togglePlay()" id="playBtn">&#9646;&#9646; Pause</button>
+    <button class="btn btn-secondary" onclick="changeSpeed(-1)">&#9198;</button>
+    <input type="range" class="speed-slider" id="speedSlider" min="1" max="20" value="6" oninput="setSpeed(this.value)">
+    <button class="btn btn-secondary" onclick="changeSpeed(1)">&#9197;</button>
+    <span id="speedLabel">Speed: 6</span>
+    <div class="controls-right">
+      <button class="btn btn-secondary" onclick="backToEdit()">&#9998; Edit</button>
+      <button class="theme-toggle" onclick="toggleTheme()" id="prompterThemeBtn">&#9788; Light Mode</button>
+    </div>
+  </div>
+  <div class="contact-footer">Questions or issues? Reach out to Michelle Lewis (CX Internal Comms)</div>
+</div>
+
+<script>
+  let scrollPos = 0;
+  let speed = 6;
+  let playing = true;
+  let animFrame = null;
+  let lastTime = null;
+
+  const setupEl     = document.getElementById('setup');
+  const prompterEl  = document.getElementById('prompter');
+  const displayEl   = document.getElementById('scriptDisplay');
+  const playBtn     = document.getElementById('playBtn');
+  const speedSlider = document.getElementById('speedSlider');
+  const speedLabel  = document.getElementById('speedLabel');
+  const keyHint     = document.getElementById('keyHint');
+  const scrollArea  = document.getElementById('scrollArea');
+
+  function startPrompter() {
+    const text = document.getElementById('scriptInput').value.trim();
+    if (!text) return;
+
+    const size = document.getElementById('fontSize').value;
+    displayEl.style.fontSize = size + 'px';
+
+    displayEl.innerHTML = text
+      .split(/\n\s*\n/)
+      .map(p => '<p style="margin-bottom:1.2em">' +
+        p.replace(/\n/g, '<br>') +
+        '</p>')
+      .join('');
+
+    scrollPos = 0;
+    displayEl.style.transform = 'translateY(0)';
+    playing = true;
+    playBtn.innerHTML = '\u25AE\u25AE Pause';
+    lastTime = null;
+
+    setupEl.style.display = 'none';
+    prompterEl.style.display = 'flex';
+
+    setTimeout(() => { keyHint.style.opacity = '0'; }, 6000);
+
+    animFrame = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    if (!playing) { animFrame = requestAnimationFrame(tick); lastTime = null; return; }
+    if (lastTime === null) { lastTime = now; animFrame = requestAnimationFrame(tick); return; }
+
+    const delta = (now - lastTime) / 1000;
+    lastTime = now;
+
+    scrollPos += speed * 12 * delta;
+
+    const maxScroll = displayEl.scrollHeight - scrollArea.clientHeight + 100;
+    if (scrollPos > maxScroll) { scrollPos = maxScroll; playing = false; playBtn.innerHTML = '\u25B6 Play'; }
+
+    displayEl.style.transform = `translateY(${-scrollPos}px)`;
+    animFrame = requestAnimationFrame(tick);
+  }
+
+  function togglePlay() {
+    playing = !playing;
+    playBtn.innerHTML = playing ? '\u25AE\u25AE Pause' : '\u25B6 Play';
+    if (playing) lastTime = null;
+  }
+
+  function setSpeed(val) {
+    speed = parseInt(val);
+    speedSlider.value = speed;
+    speedLabel.textContent = 'Speed: ' + speed;
+  }
+
+  function changeSpeed(dir) {
+    setSpeed(Math.max(1, Math.min(20, speed + dir)));
+  }
+
+  function restartScroll() {
+    scrollPos = 0;
+    displayEl.style.transform = 'translateY(0)';
+    playing = true;
+    playBtn.innerHTML = '\u25AE\u25AE Pause';
+    lastTime = null;
+  }
+
+  function backToEdit() {
+    cancelAnimationFrame(animFrame);
+    prompterEl.style.display = 'none';
+    setupEl.style.display = 'flex';
+  }
+
+  function toggleTheme() {
+    document.body.classList.toggle('light-mode');
+    const isLight = document.body.classList.contains('light-mode');
+    const label = isLight ? '\u263E Dark Mode' : '\u263C Light Mode';
+    document.querySelectorAll('.theme-toggle').forEach(btn => btn.innerHTML = label);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (prompterEl.style.display !== 'flex') return;
+
+    switch (e.key) {
+      case ' ':
+        e.preventDefault();
+        togglePlay();
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        changeSpeed(1);
+        break;
+      case 'ArrowDown':
+        e.preventDefault();
+        changeSpeed(-1);
+        break;
+      case '+': case '=':
+        displayEl.style.fontSize = (parseFloat(getComputedStyle(displayEl).fontSize) + 4) + 'px';
+        break;
+      case '-': case '_':
+        displayEl.style.fontSize = Math.max(16, parseFloat(getComputedStyle(displayEl).fontSize) - 4) + 'px';
+        break;
+      case 'r': case 'R':
+        restartScroll();
+        break;
+      case 'Escape':
+        backToEdit();
+        break;
+    }
+  });
+</script>
+</body>
+</html>
